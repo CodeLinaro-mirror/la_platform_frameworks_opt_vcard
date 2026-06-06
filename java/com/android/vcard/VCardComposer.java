@@ -538,6 +538,27 @@ public class VCardComposer {
     }
 
     /**
+     * Class that store photo options for using high resolution photos instead of thumbnail.
+     * The image will be resized if bigger than the limit, and compressed to JPEG with the given
+     * file size limit.
+     */
+    public static class PhotoOptions {
+        public final int dimensionLimitInPixel;
+        public final int jpegFileSizeLimitInBytes;
+
+        public PhotoOptions(int dimensionLimitInPixel, int jpegFileSizeLimitInBytes) {
+            this.dimensionLimitInPixel = dimensionLimitInPixel;
+            this.jpegFileSizeLimitInBytes = jpegFileSizeLimitInBytes;
+        }
+
+        @Override
+        public String toString() {
+            return "PhotoOptions[dimensionLimitInPixel=" + dimensionLimitInPixel
+                    + ", jpegFileSizeLimitInBytes=" + jpegFileSizeLimitInBytes + "]";
+        }
+    }
+
+    /**
      *  Class that store rawContactEntitlesUri and contactId
      */
     public static class RawContactEntitlesInfo {
@@ -609,6 +630,19 @@ public class VCardComposer {
      * {ContactsContract}. Developers can override this method to customize the output.
      */
     public String buildVCard(final Map<String, List<ContentValues>> contentValuesListMap) {
+        return buildVCard(contentValuesListMap, null);
+    }
+
+    /**
+     * Builds and returns vCard using given map, whose key is CONTENT_ITEM_TYPE defined in
+     * {ContactsContract}. Developers can override this method to customize the output.
+     *
+     * @param photoOptions Photo options to use with high-resolution photos. If the high-resolution
+     *                     photo is not available, then it will fall back to thumbnail.
+     *                     If null, then a thumbnail will be used.
+     */
+    public String buildVCard(final Map<String, List<ContentValues>> contentValuesListMap,
+            PhotoOptions photoOptions) {
         if (contentValuesListMap == null) {
             Log.e(LOG_TAG, "The given map is null. Ignore and return empty String");
             return "";
@@ -640,7 +674,15 @@ public class VCardComposer {
                 builder.appendWebsites(contentValuesListMap.get(Website.CONTENT_ITEM_TYPE));
             }
             if ((mVCardType & VCardConfig.FLAG_REFRAIN_IMAGE_EXPORT) == 0) {
-                builder.appendPhotos(contentValuesListMap.get(Photo.CONTENT_ITEM_TYPE));
+                if (photoOptions == null) {
+                    builder.appendPhotos(contentValuesListMap.get(Photo.CONTENT_ITEM_TYPE));
+                } else {
+                    Log.v(LOG_TAG, "Using photo options " + photoOptions);
+                    builder.appendHighResPhoto(
+                            mContentResolver,
+                            contentValuesListMap.get(Photo.CONTENT_ITEM_TYPE),
+                            photoOptions);
+                }
             }
             if ((mVCardType & VCardConfig.FLAG_REFRAIN_NOTES_EXPORT) == 0) {
                 builder.appendNotes(contentValuesListMap.get(Note.CONTENT_ITEM_TYPE));
